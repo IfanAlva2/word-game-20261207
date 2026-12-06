@@ -1,7 +1,7 @@
 // The round itself: score, lives, combo, the 90-second clock, the word being typed and
 // what happens when a word detonates or a fuse runs out. The field (letters.js) owns the
 // letters; this module owns the rules that judge them.
-import { FX, LIVES, MAX_WORD, MIN_WORD, ROUND_SECONDS, SCORE, SPAWN } from './config.js';
+import { BEAT_MS, FX, LIVES, MAX_WORD, MIN_WORD, ROUND_SECONDS, SCORE, SPAWN } from './config.js';
 import { createField } from './letters.js';
 import { isWord } from './words.js';
 
@@ -12,6 +12,14 @@ export const EVENT_INVALID = 8;
 
 export function createWorld(random) {
   const field = createField(random);
+  /** One beat at 100 BPM, in seconds. */
+  const BEAT_S = BEAT_MS / 1000;
+  /** Seconds into the current beat; the field is stepped in whole beats, so
+   * letters arrive, fuses burn and explosions land on the beat grid. */
+  let beatAcc = 0;
+  /** Wall-clock phase of the beat grid at the last reset, so the game's beats
+   * line up with the renderer's pulsing rings (both tick every 600 ms). */
+  let beatOffset = 0;
   const state = {
     score: 0,
     lives: LIVES,
@@ -26,6 +34,7 @@ export function createWorld(random) {
     lastPoints: 0,
     message: '',
     messageT: 0,
+    onBeatT: 0,
     shake: 0,
     over: false,
     overReason: '',
@@ -35,6 +44,23 @@ export function createWorld(random) {
   function flash(message, seconds) {
     state.message = message;
     state.messageT = seconds;
+  }
+
+  /**
+   * Advance the letter field, but only on beat boundaries: real time is
+   * accumulated and the field is stepped in whole 600 ms chunks, so a letter
+   * can only arrive, a fuse can only run out, and an explosion can only
+   * happen on a beat. The drift then steps on the beat too — like a
+   * metronome — which is the point: the whole field moves to the rhythm.
+   */
+  function advanceField(dt, progress) {
+    beatAcc += dt;
+    const expired = [];
+    while (beatAcc >= BEAT_S) {
+      expired.push(...field.update(BEAT_S, progress));
+      beatAcc -= BEAT_S;
+    }
+    return expired;
   }
 
   const world = {
@@ -56,14 +82,19 @@ export function createWorld(random) {
       state.lastPoints = 0;
       state.message = '';
       state.messageT = 0;
+      state.onBeatT = 0;
       state.shake = 0;
       state.over = false;
       state.overReason = '';
+      // Align the beat grid to the wall clock: the first chunk boundary lands
+      // exactly when the renderer's beat rings pulse.
+      beatOffset = (Date.now() % BEAT_MS) / 1000;
+      beatAcc = beatOffset;
     },
 
     /** Letters drift and fuses burn while the title screen is up; no timer, no lives lost. */
     ambient(dt) {
-      field.update(dt, 0);
+      advanceField(dt, 0);
     },
 
     /** Type one letter: arms a matching letter on screen. False when none is showing. */
@@ -109,7 +140,12 @@ export function createWorld(random) {
       state.lastWord = word;
       state.lastPoints = points;
       state.typed = '';
-      flash(`+${points}  ${word.toUpperCase()}!`, 1.4);
+      // ON BEAT! flair (visual only — the score above never changes for it):
+      // a detonation that lands within 120 ms of a beat boundary gets the
+      // flair. The beat grid is (elapsed + beatOffset) mod one beat.
+      const phase = (state.elapsed + beatOffset) % BEAT_S;
+      if (Math.min(phase, BEAT_S - phase) <= 0.12) state.onBeatT = 0.9;
+      flash(`+${points} ${word.toUpperCase()}!`, 1.4);
       return 'word';
     },
 
@@ -119,9 +155,10 @@ export function createWorld(random) {
       state.elapsed += dt;
       state.timeLeft -= dt;
       if (state.messageT > 0) state.messageT -= dt;
+      if (state.onBeatT > 0) state.onBeatT -= dt;
       if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 30);
       const progress = Math.min(1, state.elapsed / ROUND_SECONDS);
-      const expired = field.update(dt, progress);
+      const expired = advanceField(dt, progress);
       let events = 0;
       for (const letter of expired) {
         state.lives -= 1;

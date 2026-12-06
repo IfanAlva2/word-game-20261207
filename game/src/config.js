@@ -5,6 +5,11 @@ export const FIELD = { width: 1280, height: 720 };
 /** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
 export const STEP = 1 / 60;
 
+/** The beat everything runs on: 100 BPM, one hit every 600 ms. Letters arrive,
+ * fuses burn and explosions land on this grid — the game is a rhythm word game,
+ * not a drifting-letters game with a beat skin. */
+export const BEAT_MS = 600;
+
 /** Seconds in one round, and the lives a player starts with. */
 export const ROUND_SECONDS = 90;
 export const LIVES = 3;
@@ -32,21 +37,38 @@ export const SCORE = { perLetter: 10, fusePenalty: 25 };
 export const FX = { burstLife: 0.7, shakeFuse: 10, shakeWord: 4 };
 
 export const PALETTE = {
-  backdrop: '#14101d',
-  panel: '#221a33',
-  panelEdge: '#3d2f5e',
-  text: '#f4efff',
-  muted: '#a89ec4',
+  backdrop: '#0c0918',
+  backdropTop: '#17122b',
+  backdropBottom: '#0c0918',
+  glow: '#ffb02e',
+  panel: '#241b3d',
+  panelEdge: '#4a3a75',
+  text: '#f6f1ff',
+  muted: '#b3a8d6',
   accent: '#ffb02e',
-  good: '#4ade80',
+  gold: '#ffd166',
+  good: '#3ddc84',
   bad: '#ff5d5d',
-  fuseOk: '#4ade80',
+  fuseOk: '#3ddc84',
   fuseWarn: '#ffb02e',
   fuseHot: '#ff5d5d',
-  tile: '#2c2350',
-  tileEdge: '#5b4a8a',
+  tile: '#2e2454',
+  tileTop: '#453a7d',
+  tileEdge: '#6b5aa8',
   armed: '#ffd166',
-  bar: '#1d1530',
+  bar: '#1b1430',
+  // Beat-game neon: saturated glows so the letters read as light, not paint.
+  neonOk: '#2bff88',
+  neonWarn: '#ffb02e',
+  neonHot: '#ff2e88',
+  cyan: '#2ee6ff',
+  magenta: '#ff2e88',
+  violet: '#b26bff',
+  // Aurora washes for the backdrop (alpha is baked in: keep the field dark).
+  auroraMagenta: 'rgba(255,46,136,0.09)',
+  auroraOrange: 'rgba(255,140,40,0.06)',
+  auroraCyan: 'rgba(46,230,255,0.05)',
+  auroraViolet: 'rgba(178,107,255,0.07)',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
